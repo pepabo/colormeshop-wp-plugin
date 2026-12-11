@@ -130,6 +130,7 @@ class Product_Api {
 	 * @return Paginator
 	 */
 	public function paginate( $params ) {
+		$params = self::drop_invalid_category_ids( $params );
 		try {
 			$response = ( new Client() )->send( $this->create_request( $params ) );
 		} catch ( RequestException $e ) {
@@ -140,6 +141,34 @@ class Product_Api {
 			$params,
 			self::decode_contents( $response->getBody()->getContents() )
 		);
+	}
+
+	/**
+	 * URL から受け取ったカテゴリー ID のうち、数字でないものを API に送らないよう取り除く
+	 *
+	 * @param array $params
+	 * @return array
+	 */
+	public static function drop_invalid_category_ids( $params ) {
+		foreach ( array( 'category_id_big', 'category_id_small' ) as $key ) {
+			if ( isset( $params[ $key ] ) && ! self::is_id( $params[ $key ] ) ) {
+				unset( $params[ $key ] );
+			}
+		}
+
+		return $params;
+	}
+
+	/**
+	 * @param mixed $value
+	 * @return bool
+	 */
+	private static function is_id( $value ) {
+		if ( is_int( $value ) ) {
+			return $value >= 0;
+		}
+
+		return is_string( $value ) && preg_match( '/\A[0-9]+\z/', $value ) === 1;
 	}
 
 	/**
