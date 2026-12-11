@@ -153,6 +153,7 @@ class Plugin {
 				$this->output_sitemap_index();
 			}
 			$this->output_sitemap( get_query_var( 'offset' ) );
+			return;
 		}
 
 		if ( get_query_var( 'colorme_page' ) === 'categories' ) {
@@ -221,10 +222,9 @@ class Plugin {
 	 * @return void
 	 */
 	private function show_404() {
-		// @see https://wpdocs.osdn.jp/404%E3%82%A8%E3%83%A9%E3%83%BC%E3%83%9A%E3%83%BC%E3%82%B8%E3%81%AE%E4%BD%9C%E6%88%90#.E9.81.A9.E5.88.87.E3.81.AA.E3.83.98.E3.83.83.E3.83.80.E3.83.BC.E3.82.92.E9.80.81.E4.BF.A1.E3.81.99.E3.82.8B
-		header( 'HTTP/1.1 404 Not Found' );
 		global $wp_query;
-		$wp_query->is_404 = true;
+		$wp_query->set_404();
+		status_header( 404 );
 	}
 
 	/**
@@ -251,17 +251,34 @@ class Plugin {
 	/**
 	 * サイトマップを出力する
 	 *
-	 * @param int $offset
+	 * キャッシュはオフセットごとに持つので, インデックスに載らないオフセットを受け付けると
+	 * 値を変えたアクセスのたびに API へのリクエストが出てしまう. そのため 404 を返す.
+	 *
+	 * @param string $offset
 	 * @return void
 	 */
 	private function output_sitemap( $offset ) {
+		try {
+			$is_valid_offset = $this->container['model.sitemap']->is_valid_offset( $offset );
+		} catch ( \RuntimeException $e ) {
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( 'サイトマップのオフセットの確認に失敗しました : ' . $e->getMessage() );
+			}
+			$is_valid_offset = false;
+		}
+
+		if ( ! $is_valid_offset ) {
+			$this->show_404();
+			return;
+		}
+
 		global $wp_query;
 		$wp_query->is_404  = false;
 		$wp_query->is_feed = true;
 
 		header( 'Content-Type:text/xml' );
 		try {
-			echo $this->container['model.sitemap']->generate( $offset );
+			echo $this->container['model.sitemap']->generate( (int) $offset );
 		} catch ( \RuntimeException $e ) {
 			if ( $this->container['WP_DEBUG_LOG'] ) {
 				error_log( 'サイトマップの出力に失敗しました : ' . $e->getMessage() );
