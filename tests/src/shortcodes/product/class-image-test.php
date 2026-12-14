@@ -136,6 +136,65 @@ class Image_Test extends \WP_UnitTestCase {
 	 * @test
 	 * @vcr shortcodes/product/image/200.yml
 	 */
+	public function show_イベントハンドラーの属性を指定した場合_その属性を出力しない() {
+		$this->assertSame(
+			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" width="100" />',
+			Image::show(
+				$this->container,
+				[
+					'product_id' => 123,
+					'width' => 100,
+					'onerror' => 'alert(1)',
+				],
+				null,
+				null
+			)
+		);
+	}
+
+	/**
+	 * @test
+	 * @vcr shortcodes/product/image/200.yml
+	 */
+	public function show_属性の値に引用符を含む場合_属性を閉じずにエスケープする() {
+		$this->assertSame(
+			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" alt="x&quot; onerror=&quot;alert(1)" />',
+			Image::show(
+				$this->container,
+				[
+					'product_id' => 123,
+					'alt' => 'x" onerror="alert(1)',
+				],
+				null,
+				null
+			)
+		);
+	}
+
+	/**
+	 * @test
+	 * @vcr shortcodes/product/image/200.yml
+	 */
+	public function show_属性名に使えない文字を含む場合_その属性を出力しない() {
+		$this->assertSame(
+			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" />',
+			Image::show(
+				$this->container,
+				[
+					'product_id' => 123,
+					'x"><script>alert(1)</script' => 'y',
+					0 => 'onerror',
+				],
+				null,
+				null
+			)
+		);
+	}
+
+	/**
+	 * @test
+	 * @vcr shortcodes/product/image/200.yml
+	 */
 	public function show_サムネイル用商品画像のタグを返す() {
 		$this->assertSame(
 			'<img src="http://img21.shop-pro.jp/PA01356/136/product/118849164_th.jpg?cmsp_timestamp=20170622190708" />',

@@ -54,4 +54,32 @@ class Button_Test extends \WP_UnitTestCase {
 			)
 		);
 	}
+
+	/**
+	 * @test
+	 * @dataProvider invalid_styles
+	 */
+	public function show_styleに英小文字と数字と下線以外を含む場合_空文字を返す( $style ) {
+		$this->assertSame(
+			'',
+			Button::show(
+				$this->container,
+				[
+					'product_id' => 123,
+					'style' => $style,
+				],
+				null,
+				null
+			)
+		);
+	}
+
+	public function invalid_styles() {
+		return [
+			[ 'basic" onload="alert(1)' ],
+			[ 'basic&name=y' ],
+			[ '' ],
+			[ [ 'basic' ] ],
+		];
+	}
 }

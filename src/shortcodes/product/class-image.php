@@ -67,14 +67,20 @@ class Image implements Shortcode_Interface {
 		// 引数なしでショートコードを使った場合 $atts は空文字になる
 		if ( is_array( $atts ) ) {
 			foreach ( array_diff( $atts, $filtered_atts ) as $k => $v ) {
-				$attributes .= sprintf( ' %s="%s"', $k, $v );
+				if ( ! is_string( $k ) || preg_match( '/\A[a-zA-Z][a-zA-Z0-9_.:-]*\z/', $k ) !== 1 ) {
+					continue;
+				}
+				$attributes .= sprintf( ' %s="%s"', $k, esc_attr( $v ) );
 			}
 		}
 
-		return sprintf(
-			'<img src="%s"%s />',
-			$image_url,
-			$attributes
+		// 投稿者の権限でも使えるショートコードなので, 投稿本文に書ける属性だけを残す
+		return wp_kses_post(
+			sprintf(
+				'<img src="%s"%s />',
+				esc_url( $image_url ),
+				$attributes
+			)
 		);
 	}
 
