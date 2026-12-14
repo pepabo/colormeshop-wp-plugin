@@ -328,14 +328,28 @@ __EOS__;
 	}
 
 	/**
+	 * @test
+	 */
+	public function is_valid_offset_calls_api_again_when_product_page_is_changed() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->exactly( 2 ) )->method( 'total' )->willReturnOnConsecutiveCalls( 2000, 0 );
+		$this->create_sitemap( $product_api )->is_valid_offset( '1000' );
+
+		$actual = $this->create_sitemap( $product_api, $this->permalink_customized_product_page_id )->is_valid_offset( '1000' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
 	 * @param \ColorMeShop\Api\Product_Api $product_api
+	 * @param int|null $product_page_id
 	 * @return Sitemap
 	 */
-	private function create_sitemap( $product_api ) {
+	private function create_sitemap( $product_api, $product_page_id = null ) {
 		$container = _get_container();
 		$container['model.setting']->update(
 			array(
-				'product_page_id' => $this->product_page_id,
+				'product_page_id' => null === $product_page_id ? $this->product_page_id : $product_page_id,
 			)
 		);
 

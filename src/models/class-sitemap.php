@@ -120,7 +120,7 @@ class Sitemap {
 	 */
 	private function total() {
 		return (int) $this->remember(
-			'total',
+			$this->url->sitemap_index() . '#total',
 			function () {
 				return $this->product_api->total();
 			}
