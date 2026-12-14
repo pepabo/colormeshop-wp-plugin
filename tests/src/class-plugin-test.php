@@ -112,6 +112,34 @@ __EOS__;
 		$this->assertFalse( apply_filters( 'redirect_canonical', 'http://example.com/', 'http://example.com/sitemap.xml' ) );
 	}
 
+	/**
+	 * @test
+	 */
+	public function filter_title_returns_title_unchanged_when_product_is_not_public() {
+		$page = $this->factory->post->create_and_get(
+			array(
+				'post_title' => 'テストページ',
+				'post_type'  => 'page',
+			)
+		);
+		$plugin    = new Plugin();
+		$container = ( new \ReflectionClass( $plugin ) )->getProperty( 'container' );
+		$container->setAccessible( true );
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->method( 'fetch' )->willThrowException( new \ColorMeShop\Swagger\ApiException( '公開されていない商品です', 404 ) );
+		$container->getValue( $plugin )['api.product_api'] = $product_api;
+		$container->getValue( $plugin )['model.setting']->update(
+			array(
+				'product_page_id' => $page->ID,
+			)
+		);
+		$this->go_to( '/?page_id=' . $page->ID . '&colorme_item=123' );
+
+		$actual = $plugin->filter_title( array( 'title' => 'テストページ' ) );
+
+		$this->assertSame( array( 'title' => 'テストページ' ), $actual );
+	}
+
 	public function sitemap_offsets_not_in_index() {
 		return array(
 			'greater than total' => array( '3000' ),
