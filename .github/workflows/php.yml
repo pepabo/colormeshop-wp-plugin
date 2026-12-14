@@ -25,11 +25,17 @@ jobs:
       - run: ./vendor/bin/phpcs --standard=./ruleset.xml
 
   phpunit:
+    name: phpunit (${{ matrix.php-version }})
     runs-on: ubuntu-latest
 
     strategy:
       matrix:
-        php-version: [7.3, 7.4]
+        include:
+          # WordPress 7.0 から PHP 7.4 以上が必要になったため, PHP 7.3 では 6.9 系でテストする
+          - php-version: 7.3
+            wp-version: 6.9.12
+          - php-version: 7.4
+            wp-version: latest
 
     services:
       mysql:
@@ -55,5 +61,5 @@ jobs:
       - name: Install subversion
         run: sudo apt-get update && sudo apt-get install -y subversion
 
-      - run: bin/install-wp-tests.sh test root root-password 127.0.0.1:${{ job.services.mysql.ports['3306'] }}
+      - run: bin/install-wp-tests.sh test root root-password 127.0.0.1:${{ job.services.mysql.ports['3306'] }} ${{ matrix.wp-version }}
       - run: ./vendor/bin/phpunit
