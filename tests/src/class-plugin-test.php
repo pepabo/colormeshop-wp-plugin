@@ -109,6 +109,7 @@ __EOS__;
 		$plugin->handle_template_redirect();
 
 		$this->assertTrue( is_404() );
+		$this->assertFalse( apply_filters( 'redirect_canonical', 'http://example.com/', 'http://example.com/sitemap.xml' ) );
 	}
 
 	public function sitemap_offsets_not_in_index() {

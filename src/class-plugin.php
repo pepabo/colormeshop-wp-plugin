@@ -225,6 +225,8 @@ class Plugin {
 		global $wp_query;
 		$wp_query->set_404();
 		status_header( 404 );
+		// 404 にしたあと redirect_canonical が推測した URL へリダイレクトし, 404 にならないため止める
+		add_filter( 'redirect_canonical', '__return_false' );
 	}
 
 	/**
