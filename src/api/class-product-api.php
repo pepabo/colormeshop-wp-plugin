@@ -7,6 +7,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Pool;
 use GuzzleHttp\Psr7\Request;
+use ColorMeShop\Swagger\ApiException;
 
 /**
  * 商品データAPI
@@ -49,6 +50,10 @@ class Product_Api {
 	public function fetch( $product_id ) {
 		if ( empty( $product_id ) ) {
 			return array();
+		}
+
+		if ( ! self::is_id( $product_id ) ) {
+			throw new ApiException( '商品 ID が数字ではありません', 404 );
 		}
 
 		if ( isset( $this->caches[ $product_id ] ) ) {
