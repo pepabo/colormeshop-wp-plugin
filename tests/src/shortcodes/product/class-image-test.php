@@ -145,6 +145,7 @@ class Image_Test extends \WP_UnitTestCase {
 					'product_id' => 123,
 					'width' => 100,
 					'onerror' => 'alert(1)',
+					'OnLoad' => 'alert(1)',
 				],
 				null,
 				null
