@@ -8,6 +8,7 @@ use ColorMeShop\Swagger\Api\CategoryApi;
 use ColorMeShop\Swagger\Api\ProductApi;
 use ColorMeShop\Swagger\Api\ShopApi;
 use ColorMeShop\Swagger\Configuration;
+use GuzzleHttp\Client;
 use Pepabo\OAuth2\Client\Provider\ColorMeShop as OAuth2Client;
 use Pimple\Container;
 
@@ -338,10 +339,21 @@ class Plugin {
 			);
 		};
 
+		// API が応答しないときに、ページの表示を待たせ続けないため
+		$container['http_client'] = function ( $c ) {
+			return new Client(
+				array(
+					'connect_timeout' => 3,
+					'timeout'         => 10,
+				)
+			);
+		};
+
 		$container['api.product_api'] = function ( $c ) {
 			return new Product_Api(
 				$c['paginator_factory'],
-				new ProductApi( null, $c['swagger.configuration'] )
+				new ProductApi( $c['http_client'], $c['swagger.configuration'] ),
+				$c['http_client']
 			);
 		};
 
@@ -369,11 +381,11 @@ class Plugin {
 		};
 
 		$container['swagger.api.shop'] = function ( $c ) {
-			return new ShopApi( null, $c['swagger.configuration'] );
+			return new ShopApi( $c['http_client'], $c['swagger.configuration'] );
 		};
 
 		$container['swagger.api.category'] = function ( $c ) {
-			return new CategoryApi( null, $c['swagger.configuration'] );
+			return new CategoryApi( $c['http_client'], $c['swagger.configuration'] );
 		};
 
 		$this->container = $container;
