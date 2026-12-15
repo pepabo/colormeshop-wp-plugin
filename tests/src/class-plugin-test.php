@@ -40,9 +40,22 @@ class Plugin_Test extends \WP_UnitTestCase {
 		$product_api              = $container['api.product_api'];
 
 		$this->assertSame( $http_client, $this->get_property( $product_api, 'http_client' ) );
-		$this->assertSame( $http_client, $this->get_property( $product_api->swagger_api, 'client' ) );
-		$this->assertSame( $http_client, $this->get_property( $container['swagger.api.shop'], 'client' ) );
-		$this->assertSame( $http_client, $this->get_property( $container['swagger.api.category'], 'client' ) );
+		$this->assertSame( $http_client, $this->get_property( $this->get_property( $product_api->swagger_api, 'api' ), 'client' ) );
+		$this->assertSame( $http_client, $this->get_property( $this->get_property( $container['swagger.api.shop'], 'api' ), 'client' ) );
+		$this->assertSame( $http_client, $this->get_property( $this->get_property( $container['swagger.api.category'], 'api' ), 'client' ) );
+	}
+
+	/**
+	 * @test
+	 */
+	public function services_calling_api_use_api_cache() {
+		$container   = _get_container();
+		$product_api = $container['api.product_api'];
+
+		$this->assertSame( $container['api_cache'], $this->get_property( $product_api, 'cache' ) );
+		$this->assertSame( $container['api_cache'], $this->get_property( $product_api->swagger_api, 'cache' ) );
+		$this->assertSame( $container['api_cache'], $this->get_property( $container['swagger.api.shop'], 'cache' ) );
+		$this->assertSame( $container['api_cache'], $this->get_property( $container['swagger.api.category'], 'cache' ) );
 	}
 
 	/**

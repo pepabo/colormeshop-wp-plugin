@@ -64,6 +64,26 @@ class Product_Api_Test extends \WP_UnitTestCase {
 		$this->assertSame( array( 'product' => array( 'id' => 123 ) ), $actual );
 	}
 
+	/**
+	 * @test
+	 */
+	public function paginate_uses_saved_response_for_same_params() {
+		$http_client = $this->createMock( \GuzzleHttp\ClientInterface::class );
+		$http_client->expects( $this->once() )
+			->method( 'send' )
+			->willReturn( new \GuzzleHttp\Psr7\Response( 200, array(), '{"products":[],"meta":{"total":0,"limit":10,"offset":0}}' ) );
+		$swagger_api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
+		$swagger_api->method( 'getConfig' )->willReturn( new \ColorMeShop\Swagger\Configuration() );
+		$factory = $this->createMock( \ColorMeShop\Paginator_Factory::class );
+		$factory->expects( $this->exactly( 2 ) )
+			->method( 'make' )
+			->with( array( 'limit' => 10 ), array( 'products' => array(), 'meta' => array( 'total' => 0, 'limit' => 10, 'offset' => 0 ) ) );
+		$product_api = new Product_Api( $factory, $swagger_api, $http_client, new Api_Cache( 'token' ) );
+
+		$product_api->paginate( array( 'limit' => 10 ) );
+		$product_api->paginate( array( 'limit' => 10 ) );
+	}
+
 	public function non_numeric_ids() {
 		return array(
 			'contains SQL'           => array( '123 AND 1=1' ),
