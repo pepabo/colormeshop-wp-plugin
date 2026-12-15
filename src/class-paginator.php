@@ -2,6 +2,10 @@
 namespace ColorMeShop;
 
 class Paginator {
+	/**
+	 * offset が整数の範囲を超えないよう、ページ番号に上限を設ける
+	 */
+	const MAX_PAGE_NO = 100000;
 
 	/**
 	 * @var int
@@ -27,8 +31,26 @@ class Paginator {
 	 */
 	public function __construct( $search_params, $response, $product_page_url, $page_name, $current_page_no ) {
 		$this->total_pages  = ceil( $response['meta']['total'] / $response['meta']['limit'] );
-		$this->current_page = is_numeric( $current_page_no ) ? intval( $current_page_no ) : 1;
+		$this->current_page = self::page_no( $current_page_no );
 		$this->response     = $response;
+	}
+
+	/**
+	 * URL から受け取ったページ番号を、1 から MAX_PAGE_NO までの整数にする
+	 *
+	 * @param mixed $value
+	 * @return int
+	 */
+	public static function page_no( $value ) {
+		if ( is_int( $value ) ) {
+			$value = (string) $value;
+		}
+		if ( ! is_string( $value ) || preg_match( '/\A[1-9][0-9]*\z/', $value ) !== 1 ) {
+			return 1;
+		}
+		$page_no = (int) $value;
+
+		return $page_no <= self::MAX_PAGE_NO ? $page_no : 1;
 	}
 
 	/**
