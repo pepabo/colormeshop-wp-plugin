@@ -74,6 +74,25 @@ class Button_Test extends \WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * @test
+	 * @dataProvider invalid_product_ids
+	 */
+	public function show_returns_empty_string_when_product_id_is_not_digits( $product_id ) {
+		$this->assertSame( '', Button::show( $this->container, array( 'product_id' => $product_id ), null, null ) );
+	}
+
+	public function invalid_product_ids() {
+		return array(
+			'数字のあとに文字' => array( '12abc' ),
+			'指数表記'         => array( '1e3' ),
+			'負の数'           => array( '-7' ),
+			'空'               => array( '' ),
+			'未指定'           => array( null ),
+			'配列'             => array( array( '12' ) ),
+		);
+	}
+
 	public function invalid_styles() {
 		return [
 			[ 'basic" onload="alert(1)' ],

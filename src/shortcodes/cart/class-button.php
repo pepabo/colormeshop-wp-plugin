@@ -1,6 +1,7 @@
 <?php
 namespace ColorMeShop\Shortcodes\Cart;
 
+use ColorMeShop\Api\Product_Api;
 use ColorMeShop\Shortcode_Interface;
 
 class Button implements Shortcode_Interface {
@@ -28,6 +29,10 @@ class Button implements Shortcode_Interface {
 		);
 
 		if ( ! is_string( $filtered_atts['style'] ) || preg_match( '/\A[a-z0-9_]+\z/', $filtered_atts['style'] ) !== 1 ) {
+			return '';
+		}
+
+		if ( ! Product_Api::is_id( $filtered_atts['product_id'] ) ) {
 			return '';
 		}
 
