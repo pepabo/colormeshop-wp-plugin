@@ -134,11 +134,10 @@ class Image_Test extends \WP_UnitTestCase {
 
 	/**
 	 * @test
-	 * @vcr shortcodes/product/image/200.yml
 	 */
-	public function show_イベントハンドラーの属性を指定した場合_その属性を出力しない() {
+	public function show_イベントハンドラーの属性を指定した場合_空文字を返す() {
 		$this->assertSame(
-			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" width="100" />',
+			'',
 			Image::show(
 				$this->container,
 				[
@@ -174,11 +173,10 @@ class Image_Test extends \WP_UnitTestCase {
 
 	/**
 	 * @test
-	 * @vcr shortcodes/product/image/200.yml
 	 */
-	public function show_属性名に使えない文字を含む場合_その属性を出力しない() {
+	public function show_属性名に使えない文字を含む場合_空文字を返す() {
 		$this->assertSame(
-			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" />',
+			'',
 			Image::show(
 				$this->container,
 				[

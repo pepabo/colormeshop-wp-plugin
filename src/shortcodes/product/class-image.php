@@ -35,6 +35,20 @@ class Image implements Shortcode_Interface {
 			return '';
 		}
 
+		$attributes = '';
+		// 引数なしでショートコードを使った場合 $atts は空文字になる
+		if ( is_array( $atts ) ) {
+			foreach ( array_diff( $atts, $filtered_atts ) as $k => $v ) {
+				if ( ! self::is_allowed_attribute_name( $k ) ) {
+					if ( $container['WP_DEBUG_LOG'] ) {
+						error_log( '画像のショートコードに使えない属性が指定されています. 属性: ' . wp_json_encode( $k ) );
+					}
+					return '';
+				}
+				$attributes .= sprintf( ' %s="%s"', $k, esc_attr( $v ) );
+			}
+		}
+
 		try {
 			$product = $container['api.product_api']->fetch( $filtered_atts['product_id'] )['product'];
 		} catch ( ApiException $e ) {
@@ -63,17 +77,6 @@ class Image implements Shortcode_Interface {
 			return '';
 		}
 
-		$attributes = '';
-		// 引数なしでショートコードを使った場合 $atts は空文字になる
-		if ( is_array( $atts ) ) {
-			foreach ( array_diff( $atts, $filtered_atts ) as $k => $v ) {
-				if ( ! self::is_allowed_attribute_name( $k ) ) {
-					continue;
-				}
-				$attributes .= sprintf( ' %s="%s"', $k, esc_attr( $v ) );
-			}
-		}
-
 		return sprintf(
 			'<img src="%s"%s />',
 			esc_url( $image_url ),
@@ -82,7 +85,7 @@ class Image implements Shortcode_Interface {
 	}
 
 	/**
-	 * 投稿者の権限でも使えるショートコードなので, イベントハンドラーの属性は出力しない
+	 * 投稿者の権限でも使えるショートコードなので, イベントハンドラーの属性は受け付けない
 	 *
 	 * @param mixed $name
 	 * @return bool
