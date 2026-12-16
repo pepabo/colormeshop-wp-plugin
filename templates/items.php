@@ -1,16 +1,6 @@
 <?php
 // @see https://shop-pro.jp/?mode=api_interface#get-v1productsjson
-// 表示件数
-$params = [
-	'limit' => 10,
-];
-$params['offset'] = $params['limit'] * ( \ColorMeShop\Paginator::page_no( get_query_var( 'page_no' ) ) - 1 );
-foreach ( [ 'category_id_big', 'category_id_small' ] as $k ) {
-	$v = get_query_var( $k );
-	if ( $v ) {
-		$params[ $k ] = $v;
-	}
-}
+$params = $this->items_params();
 
 $paginator = $this->container['api.product_api']->paginate( $params );
 $url = $this->container['url_builder'];
