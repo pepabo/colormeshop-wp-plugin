@@ -140,6 +140,67 @@ __EOS__;
 		$this->assertSame( array( 'title' => 'テストページ' ), $actual );
 	}
 
+	/**
+	 * @test
+	 * @dataProvider fetch_errors_and_404
+	 */
+	public function handle_template_redirect_returns_404_only_when_product_is_not_found( $exception, $is_404 ) {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->method( 'fetch' )->willThrowException( $exception );
+		list( $plugin, $page ) = $this->create_plugin_for_product_page( $product_api );
+		$this->go_to( '/?page_id=' . $page->ID . '&colorme_item=123' );
+
+		$plugin->handle_template_redirect();
+
+		$this->assertSame( $is_404, is_404() );
+	}
+
+	public function fetch_errors_and_404() {
+		return array(
+			'存在しないか公開されていない商品' => array( new \ColorMeShop\Swagger\ApiException( '公開されていない商品です', 404 ), true ),
+			'API の回数制限'                   => array( new \ColorMeShop\Swagger\ApiException( 'Too Many Requests', 429 ), false ),
+			'API に接続できない'               => array( new \RuntimeException( '商品情報取得に失敗しました.' ), false ),
+		);
+	}
+
+	/**
+	 * @test
+	 */
+	public function handle_template_redirect_does_not_fetch_product_when_product_is_not_specified() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->never() )->method( 'fetch' );
+		list( $plugin, $page ) = $this->create_plugin_for_product_page( $product_api );
+		$this->go_to( '/?page_id=' . $page->ID );
+
+		$plugin->handle_template_redirect();
+
+		$this->assertFalse( is_404() );
+	}
+
+	/**
+	 * @param \ColorMeShop\Api\Product_Api $product_api
+	 * @return array
+	 */
+	private function create_plugin_for_product_page( $product_api ) {
+		$page      = $this->factory->post->create_and_get(
+			array(
+				'post_title' => 'テストページ',
+				'post_type'  => 'page',
+			)
+		);
+		$plugin    = new Plugin();
+		$container = ( new \ReflectionClass( $plugin ) )->getProperty( 'container' );
+		$container->setAccessible( true );
+		$container->getValue( $plugin )['api.product_api'] = $product_api;
+		$container->getValue( $plugin )['model.setting']->update(
+			array(
+				'product_page_id' => $page->ID,
+			)
+		);
+
+		return array( $plugin, $page );
+	}
+
 	public function sitemap_offsets_not_in_index() {
 		return array(
 			'greater than total' => array( '3000' ),
