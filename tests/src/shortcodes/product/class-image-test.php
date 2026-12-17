@@ -156,6 +156,47 @@ class Image_Test extends \WP_UnitTestCase {
 	 * @test
 	 * @vcr shortcodes/product/image/200.yml
 	 */
+	public function show_名前のない語を含む場合_その語を出力せずに画像タグを返す() {
+		$this->assertSame(
+			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" width="100" />',
+			Image::show(
+				$this->container,
+				[
+					'product_id' => 123,
+					0 => 'hidden',
+					'width' => 100,
+					1 => 'メイン画像',
+				],
+				null,
+				null
+			)
+		);
+	}
+
+	/**
+	 * @test
+	 * @vcr shortcodes/product/image/200.yml
+	 */
+	public function show_属性の値がほかの属性と同じ場合_両方の属性を出力する() {
+		$this->assertSame(
+			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" width="123" height="main" />',
+			Image::show(
+				$this->container,
+				[
+					'product_id' => 123,
+					'width' => 123,
+					'height' => 'main',
+				],
+				null,
+				null
+			)
+		);
+	}
+
+	/**
+	 * @test
+	 * @vcr shortcodes/product/image/200.yml
+	 */
 	public function show_属性の値に引用符を含む場合_属性を閉じずにエスケープする() {
 		$this->assertSame(
 			'<img src="http://img21.shop-pro.jp/PA01356/136/product/123.jpg?cmsp_timestamp=20170622190708" alt="x&quot; onerror=&quot;alert(1)" />',

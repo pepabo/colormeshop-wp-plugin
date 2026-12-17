@@ -28,6 +28,9 @@ class Button implements Shortcode_Interface {
 		);
 
 		if ( ! is_string( $filtered_atts['style'] ) || preg_match( '/\A[a-z0-9_]+\z/', $filtered_atts['style'] ) !== 1 ) {
+			if ( $container['WP_DEBUG_LOG'] ) {
+				error_log( 'カートボタンのショートコードに使えない style が指定されています. style: ' . wp_json_encode( $filtered_atts['style'] ) );
+			}
 			return '';
 		}
 
