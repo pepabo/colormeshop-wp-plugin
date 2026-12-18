@@ -27,6 +27,13 @@ class Product_Api {
 	const MAXIMUM_NUMBER_PER_REQUEST = 50;
 
 	/**
+	 * 会員でない人にも表示してよい公開状態. プラグインは閲覧者が会員かどうかを知らないため, 会員のみに表示する商品は含めない
+	 *
+	 * @var string[]
+	 */
+	const PUBLIC_DISPLAY_STATES = array( 'showing', 'sale_for_members' );
+
+	/**
 	 * @var array
 	 */
 	private $caches = array();
@@ -91,7 +98,15 @@ class Product_Api {
 			return $this->caches[ $product_id ];
 		}
 
-		$this->caches[ $product_id ] = $this->swagger_api->getProduct( $product_id );
+		$response = $this->swagger_api->getProduct( $product_id );
+		if (
+			! isset( $response['product']['display_state'] )
+			|| ! in_array( $response['product']['display_state'], self::PUBLIC_DISPLAY_STATES, true )
+		) {
+			throw new ApiException( '公開されていない商品です', 404 );
+		}
+
+		$this->caches[ $product_id ] = $response;
 
 		return $this->caches[ $product_id ];
 	}
