@@ -39,11 +39,17 @@ class Admin_Test extends \WP_UnitTestCase {
 
 			$oauth2_client = $this->getMockBuilder( '\Pepabo\OAuth2\Client\Provider\ColorMeShop' )
 				->disableOriginalConstructor()
-				->setMethods( [ 'getAccessToken' ] )
+				->setMethods( [ 'getAccessToken', 'getAuthorizationUrl', 'getState' ] )
 				->getMock();
 			$oauth2_client->expects( $this->any() )
 				->method( 'getAccessToken' )
 				->willReturn( $access_token );
+			$oauth2_client->expects( $this->any() )
+				->method( 'getAuthorizationUrl' )
+				->willReturn( 'https://api.shop-pro.jp/oauth/authorize?state=expected_state' );
+			$oauth2_client->expects( $this->any() )
+				->method( 'getState' )
+				->willReturn( 'expected_state' );
 
 			return $oauth2_client;
 		};
@@ -109,6 +115,115 @@ __EOS__
 __EOS__
 		);
 		$this->container['admin']->client_secret_setting_callback();
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_callback_returns_true_when_admin_returns_state_issued_to_them() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->container['admin']->authorization_url();
+
+		$actual = $this->container['admin']->is_valid_callback( 'expected_state' );
+
+		$this->assertTrue( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_callback_returns_false_when_state_differs() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->container['admin']->authorization_url();
+
+		$actual = $this->container['admin']->is_valid_callback( 'other_state' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_callback_returns_false_when_state_was_not_issued() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$actual = $this->container['admin']->is_valid_callback( 'expected_state' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_callback_returns_false_when_state_is_reused() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->container['admin']->authorization_url();
+		$this->container['admin']->is_valid_callback( 'expected_state' );
+
+		$actual = $this->container['admin']->is_valid_callback( 'expected_state' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_callback_returns_false_when_state_was_issued_to_another_user() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->container['admin']->authorization_url();
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$actual = $this->container['admin']->is_valid_callback( 'expected_state' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_callback_returns_false_when_user_cannot_manage_options() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$this->container['admin']->authorization_url();
+
+		$actual = $this->container['admin']->is_valid_callback( 'expected_state' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 * @dataProvider invalid_states
+	 */
+	public function is_valid_callback_returns_false_when_state_is_not_string( $state ) {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->container['admin']->authorization_url();
+
+		$actual = $this->container['admin']->is_valid_callback( $state );
+
+		$this->assertFalse( $actual );
+	}
+
+	public function invalid_states() {
+		return [
+			[ null ],
+			[ [ 'expected_state' ] ],
+		];
+	}
+
+	/**
+	 * @test
+	 */
+	public function wp_ajax_colormeshop_callback_dies_without_updating_token_when_state_is_invalid() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$_GET['code']  = 'attacker_code';
+		$_GET['state'] = 'expected_state';
+
+		try {
+			$this->container['admin']->wp_ajax_colormeshop_callback();
+			$this->fail( 'wp_die が呼ばれていない' );
+		} catch ( \WPDieException $e ) {
+			$this->assertSame( 'dummy', get_option( 'colorme_wp_settings' )['token'] );
+		}
 	}
 
 	/**
