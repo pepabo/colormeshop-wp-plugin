@@ -224,7 +224,16 @@ class Plugin {
 			return '';
 		}
 
-		include __DIR__ . '/../templates/categories.php';
+		try {
+			include __DIR__ . '/../templates/categories.php';
+		} catch ( \Exception $e ) {
+			ob_end_clean();
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品カテゴリー 一覧の表示に失敗しました : ' . $e->getMessage() );
+			}
+			return '';
+		}
+
 		return ob_get_clean();
 	}
 
@@ -242,7 +251,16 @@ class Plugin {
 			return '';
 		}
 
-		include __DIR__ . '/../templates/items.php';
+		try {
+			include __DIR__ . '/../templates/items.php';
+		} catch ( \Exception $e ) {
+			ob_end_clean();
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品一覧の表示に失敗しました : ' . $e->getMessage() );
+			}
+			return '';
+		}
+
 		return ob_get_clean();
 	}
 

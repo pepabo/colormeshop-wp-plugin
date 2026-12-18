@@ -27,14 +27,21 @@ class Button implements Shortcode_Interface {
 			$atts
 		);
 
+		if ( ! is_string( $filtered_atts['style'] ) || preg_match( '/\A[a-z0-9_]+\z/', $filtered_atts['style'] ) !== 1 ) {
+			if ( $container['WP_DEBUG_LOG'] ) {
+				error_log( 'カートボタンのショートコードに使えない style が指定されています. style: ' . wp_json_encode( $filtered_atts['style'] ) );
+			}
+			return '';
+		}
+
 		try {
 			return sprintf(
 				'<script type="text/javascript" src="%s/?mode=cartjs&pid=%d&style=%s&name=n&img=n&expl=n&stock=n&price=n&inq=n&sk=n" charset="euc-jp"></script>',
-				$container['swagger.api.shop']->getShop()['shop']->getUrl(),
+				esc_url( $container['swagger.api.shop']->getShop()['shop']->getUrl() ),
 				$filtered_atts['product_id'],
 				$filtered_atts['style']
 			);
-		} catch ( \RuntimeException $e ) {
+		} catch ( \Exception $e ) {
 			if ( $container['WP_DEBUG_LOG'] ) {
 				error_log( $e );
 			}

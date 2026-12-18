@@ -35,6 +35,24 @@ class Image implements Shortcode_Interface {
 			return '';
 		}
 
+		$attributes = '';
+		// 引数なしでショートコードを使った場合 $atts は空文字になる
+		if ( is_array( $atts ) ) {
+			foreach ( array_diff_key( $atts, $filtered_atts ) as $k => $v ) {
+				// 名前のない語（[colormeshop_image product_id="1" hidden] の hidden）は、属性ではないので出力しない
+				if ( is_int( $k ) ) {
+					continue;
+				}
+				if ( ! self::is_allowed_attribute_name( $k ) ) {
+					if ( $container['WP_DEBUG_LOG'] ) {
+						error_log( '画像のショートコードに使えない属性が指定されています. 属性: ' . wp_json_encode( $k ) );
+					}
+					return '';
+				}
+				$attributes .= sprintf( ' %s="%s"', $k, esc_attr( $v ) );
+			}
+		}
+
 		try {
 			$product = $container['api.product_api']->fetch( $filtered_atts['product_id'] )['product'];
 		} catch ( ApiException $e ) {
@@ -63,19 +81,23 @@ class Image implements Shortcode_Interface {
 			return '';
 		}
 
-		$attributes = '';
-		// 引数なしでショートコードを使った場合 $atts は空文字になる
-		if ( is_array( $atts ) ) {
-			foreach ( array_diff( $atts, $filtered_atts ) as $k => $v ) {
-				$attributes .= sprintf( ' %s="%s"', $k, $v );
-			}
-		}
-
 		return sprintf(
 			'<img src="%s"%s />',
-			$image_url,
+			esc_url( $image_url ),
 			$attributes
 		);
+	}
+
+	/**
+	 * 投稿者の権限でも使えるショートコードなので, イベントハンドラーの属性は受け付けない
+	 *
+	 * @param mixed $name
+	 * @return bool
+	 */
+	private static function is_allowed_attribute_name( $name ) {
+		return is_string( $name )
+			&& preg_match( '/\A[a-zA-Z][a-zA-Z0-9_.:-]*\z/', $name ) === 1
+			&& stripos( $name, 'on' ) !== 0;
 	}
 
 	/**

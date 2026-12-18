@@ -83,6 +83,54 @@ __EOS__;
 
 	/**
 	 * @test
+	 * @dataProvider list_pages_and_api_errors
+	 */
+	public function handle_template_redirect_shows_empty_content_when_api_fails( $colorme_page, $service, $method, $exception ) {
+		$page = $this->factory->post->create_and_get(
+			array(
+				'post_title' => 'テストページ',
+				'post_type'  => 'page',
+			)
+		);
+		$plugin    = new Plugin();
+		$container = ( new \ReflectionClass( $plugin ) )->getProperty( 'container' );
+		$container->setAccessible( true );
+		$api = $this->getMockBuilder( $service['class'] )->disableOriginalConstructor()->getMock();
+		$api->method( $method )->willThrowException( $exception );
+		$container->getValue( $plugin )[ $service['name'] ] = $api;
+		$container->getValue( $plugin )['model.setting']->update(
+			array(
+				'product_page_id' => $page->ID,
+			)
+		);
+		$this->go_to( '/?page_id=' . $page->ID . '&colorme_page=' . $colorme_page );
+		$plugin->handle_template_redirect();
+		$level = ob_get_level();
+
+		$content = apply_filters( 'the_content', '' );
+
+		$this->assertSame( '', $content );
+		$this->assertSame( $level, ob_get_level() );
+	}
+
+	public function list_pages_and_api_errors() {
+		$product_api  = array(
+			'name'  => 'api.product_api',
+			'class' => \ColorMeShop\Api\Product_Api::class,
+		);
+		$category_api = array(
+			'name'  => 'swagger.api.category',
+			'class' => \ColorMeShop\Swagger\Api\CategoryApi::class,
+		);
+
+		return array(
+			'商品一覧で API への接続に失敗したとき'     => array( 'items', $product_api, 'paginate', new \RuntimeException( '商品情報取得に失敗しました.' ) ),
+			'カテゴリー一覧で API がエラーを返したとき' => array( 'categories', $category_api, 'getProductCategories', new \ColorMeShop\Swagger\ApiException( 'Too Many Requests', 429 ) ),
+		);
+	}
+
+	/**
+	 * @test
 	 * @dataProvider sitemap_offsets_not_in_index
 	 */
 	public function handle_template_redirect_returns_404_without_fetching_products_when_sitemap_offset_is_not_in_index( $offset ) {

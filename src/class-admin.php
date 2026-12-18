@@ -11,6 +11,9 @@ class Admin {
 	/** @var string */
 	const MENU_SLUG = 'colorme_wp_settings';
 
+	/** @var string */
+	const STATE_TRANSIENT_PREFIX = 'colormeshop_oauth_state_';
+
 	/**
 	 * @var OAuth2Client
 	 */
@@ -158,11 +161,50 @@ class Admin {
 	}
 
 	/**
+	 * 認可ページの URL を返し, コールバックで照合する state をログイン中のユーザーごとに覚えておく
+	 *
+	 * @return string
+	 */
+	public function authorization_url() {
+		$url = $this->oauth2_client->getAuthorizationUrl(
+			array(
+				'scope' => array( 'read_products' ),
+			)
+		);
+		set_transient( self::STATE_TRANSIENT_PREFIX . get_current_user_id(), $this->oauth2_client->getState(), 10 * MINUTE_IN_SECONDS );
+
+		return $url;
+	}
+
+	/**
+	 * コールバックを受け付けてよいか. 照合した state は使い捨てにする
+	 *
+	 * @param mixed $state
+	 * @return bool
+	 */
+	public function is_valid_callback( $state ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+
+		$key      = self::STATE_TRANSIENT_PREFIX . get_current_user_id();
+		$expected = get_transient( $key );
+		delete_transient( $key );
+
+		return is_string( $expected ) && '' !== $expected && is_string( $state ) && hash_equals( $expected, $state );
+	}
+
+	/**
 	 * wp_ajax アクションフック処理
 	 *
 	 * @return void
 	 */
 	public function wp_ajax_colormeshop_callback() {
+		$state = isset( $_GET['state'] ) ? wp_unslash( $_GET['state'] ) : null;
+		if ( ! $this->is_valid_callback( $state ) ) {
+			wp_die( '認証を確認できませんでした。設定画面から認証をやり直してください。', '', array( 'response' => 403 ) );
+		}
+
 		$this->on_authorized();
 
 		header( 'Location: ' . admin_url( '?page=' . self::MENU_SLUG ), true );
