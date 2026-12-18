@@ -112,6 +112,10 @@ class Plugin {
 
 		try {
 			$title_parts['title'] = $this->container['api.product_api']->fetch( $this->container['target_id'] )['product']['name'] . ' - ' . $title_parts['title'];
+		} catch ( \ColorMeShop\Swagger\ApiException $e ) {
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( 'タイトルのフィルタに失敗しました : ' . $e->getMessage() );
+			}
 		} catch ( \RuntimeException $e ) {
 			if ( $this->container['WP_DEBUG_LOG'] ) {
 				error_log( 'タイトルのフィルタに失敗しました : ' . $e->getMessage() );
@@ -179,6 +183,32 @@ class Plugin {
 			add_filter( 'the_content', array( $this, 'show_items' ) );
 			return;
 		}
+
+		if ( $this->is_product_not_found() ) {
+			$this->show_404();
+		}
+	}
+
+	/**
+	 * 商品ページの URL が, 存在しない商品か公開されていない商品を指しているか
+	 *
+	 * @return bool
+	 */
+	private function is_product_not_found() {
+		$target_id = $this->container['target_id'];
+		if ( null === $target_id || '' === $target_id ) {
+			return false;
+		}
+
+		try {
+			$this->container['api.product_api']->fetch( $target_id );
+		} catch ( \ColorMeShop\Swagger\ApiException $e ) {
+			return 404 === $e->getCode();
+		} catch ( \RuntimeException $e ) {
+			return false;
+		}
+
+		return false;
 	}
 
 	/**
@@ -195,7 +225,16 @@ class Plugin {
 			return '';
 		}
 
-		include __DIR__ . '/../templates/categories.php';
+		try {
+			include __DIR__ . '/../templates/categories.php';
+		} catch ( \Exception $e ) {
+			ob_end_clean();
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品カテゴリー 一覧の表示に失敗しました : ' . $e->getMessage() );
+			}
+			return '';
+		}
+
 		return ob_get_clean();
 	}
 
@@ -213,7 +252,16 @@ class Plugin {
 			return '';
 		}
 
-		include __DIR__ . '/../templates/items.php';
+		try {
+			include __DIR__ . '/../templates/items.php';
+		} catch ( \Exception $e ) {
+			ob_end_clean();
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品一覧の表示に失敗しました : ' . $e->getMessage() );
+			}
+			return '';
+		}
+
 		return ob_get_clean();
 	}
 

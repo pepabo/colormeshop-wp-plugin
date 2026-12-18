@@ -44,9 +44,7 @@ $plugin_dir_url = plugin_dir_url( dirname( __DIR__ ) . '/colormeshop-wp-plugin.p
 									</ul>
 								</div>
 							<?php endif; ?>
-							<a href="<?php echo $this->oauth2_client->getAuthorizationUrl( [
-								'scope' => [ 'read_products' ],
-							] ) ?>">カラーミーショップアカウントで認証する</a>
+							<a href="<?php echo esc_url( $this->authorization_url() ) ?>">カラーミーショップアカウントで認証する</a>
 						</div>
 					</div>
 				</div>

@@ -56,12 +56,70 @@ class Product_Api_Test extends \WP_UnitTestCase {
 		$swagger_api->expects( $this->once() )
 			->method( 'getProduct' )
 			->with( '123' )
-			->willReturn( array( 'product' => array( 'id' => 123 ) ) );
+			->willReturn( array( 'product' => array( 'id' => 123, 'display_state' => 'showing' ) ) );
 		$product_api = new Product_Api( null, $swagger_api );
 
 		$actual = $product_api->fetch( '123' );
 
-		$this->assertSame( array( 'product' => array( 'id' => 123 ) ), $actual );
+		$this->assertSame( array( 'product' => array( 'id' => 123, 'display_state' => 'showing' ) ), $actual );
+	}
+
+	/**
+	 * @test
+	 * @dataProvider public_display_states
+	 */
+	public function fetch_returns_product_when_display_state_is_public_to_non_members( $display_state ) {
+		$product_api = $this->create_product_api_returning( $display_state );
+
+		$actual = $product_api->fetch( '123' );
+
+		$this->assertSame( $display_state, $actual['product']['display_state'] );
+	}
+
+	public function public_display_states() {
+		return array(
+			array( 'showing' ),
+			array( 'sale_for_members' ),
+		);
+	}
+
+	/**
+	 * @test
+	 * @dataProvider non_public_display_states
+	 */
+	public function fetch_throws_not_found_when_display_state_is_not_public_to_non_members( $display_state ) {
+		$product_api = $this->create_product_api_returning( $display_state );
+
+		$this->expectException( \ColorMeShop\Swagger\ApiException::class );
+		$this->expectExceptionCode( 404 );
+
+		$product_api->fetch( '123' );
+	}
+
+	public function non_public_display_states() {
+		return array(
+			array( 'hidden' ),
+			array( 'showing_for_members' ),
+			array( null ),
+		);
+	}
+
+	/**
+	 * @param string|null $display_state
+	 * @return Product_Api
+	 */
+	private function create_product_api_returning( $display_state ) {
+		$swagger_api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
+		$swagger_api->method( 'getProduct' )->willReturn(
+			array(
+				'product' => array(
+					'id'            => 123,
+					'display_state' => $display_state,
+				),
+			)
+		);
+
+		return new Product_Api( null, $swagger_api );
 	}
 
 	public function non_numeric_ids() {

@@ -35,8 +35,6 @@ $url = $this->container['url_builder'];
 
 		<dd>販売価格: <?php echo number_format( $p['sales_price'] ) ?>円</dd>
 		<dd>定価: <?php echo number_format( $p['price'] ) ?>円</dd>
-		<dd>会員向け価格: <?php echo number_format( $p['members_price'] ) ?>円</dd>
-		<dd>原価: <?php echo number_format( $p['cost'] ) ?>円</dd>
 
 		 <!-- PC画像 -->
 		<?php if ( $p['image_url'] && ! $this->container['is_mobile'] ) : ?>
