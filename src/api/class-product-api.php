@@ -201,7 +201,7 @@ class Product_Api {
 	 * @param mixed $value
 	 * @return bool
 	 */
-	private static function is_id( $value ) {
+	public static function is_id( $value ) {
 		if ( is_int( $value ) ) {
 			return $value >= 0;
 		}
