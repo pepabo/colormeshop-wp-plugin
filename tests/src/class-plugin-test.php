@@ -18,6 +18,46 @@ class Plugin_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Guzzle の通信処理のクラスを php-vcr が差し替えたあとに読み込ませるため, カセットを指定する
+	 *
+	 * @test
+	 * @vcr plugin/show_items.yml
+	 */
+	public function http_client_gives_up_before_php_time_limit() {
+		$client = _get_container()['http_client'];
+
+		$this->assertSame( 3, $client->getConfig( 'connect_timeout' ) );
+		$this->assertSame( 10, $client->getConfig( 'timeout' ) );
+	}
+
+	/**
+	 * @test
+	 */
+	public function services_calling_api_use_http_client() {
+		$container                = _get_container();
+		$http_client              = $this->createMock( \GuzzleHttp\ClientInterface::class );
+		$container['http_client'] = $http_client;
+		$product_api              = $container['api.product_api'];
+
+		$this->assertSame( $http_client, $this->get_property( $product_api, 'http_client' ) );
+		$this->assertSame( $http_client, $this->get_property( $product_api->swagger_api, 'client' ) );
+		$this->assertSame( $http_client, $this->get_property( $container['swagger.api.shop'], 'client' ) );
+		$this->assertSame( $http_client, $this->get_property( $container['swagger.api.category'], 'client' ) );
+	}
+
+	/**
+	 * @param object $object
+	 * @param string $name
+	 * @return mixed
+	 */
+	private function get_property( $object, $name ) {
+		$prop = new \ReflectionProperty( get_class( $object ), $name );
+		$prop->setAccessible( true );
+
+		return $prop->getValue( $object );
+	}
+
+	/**
 	 * @test
 	 * @vcr plugin/show_categories.yml
 	 */

@@ -4,6 +4,7 @@ namespace ColorMeShop\Api;
 use ColorMeShop\Paginator;
 use ColorMeShop\Paginator_Factory;
 use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Pool;
 use GuzzleHttp\Psr7\Request;
@@ -38,12 +39,30 @@ class Product_Api {
 	private $caches = array();
 
 	/**
+	 * @var ClientInterface
+	 */
+	private $http_client;
+
+	/**
 	 * @param Paginator_Factory $paginator_factory
 	 * @param \ColorMeShop\Swagger\Api\ProductApi $swagger_api
+	 * @param ClientInterface|null $http_client
 	 */
-	public function __construct( $paginator_factory, $swagger_api ) {
+	public function __construct( $paginator_factory, $swagger_api, ClientInterface $http_client = null ) {
 		$this->paginator_factory = $paginator_factory;
 		$this->swagger_api       = $swagger_api;
+		$this->http_client       = $http_client;
+	}
+
+	/**
+	 * @return ClientInterface
+	 */
+	private function http_client() {
+		if ( ! $this->http_client ) {
+			$this->http_client = new Client();
+		}
+
+		return $this->http_client;
 	}
 
 	/**
@@ -88,7 +107,7 @@ class Product_Api {
 	 */
 	public function total() {
 		try {
-			$response = ( new Client() )->send(
+			$response = $this->http_client()->send(
 				$this->create_request(
 					array(
 						'limit'  => 1,
@@ -111,8 +130,7 @@ class Product_Api {
 	 * @throws \RuntimeException
 	 */
 	public function fetch_with_callback( $fulfilled, $initial_offset, $limit ) {
-		$client = new Client();
-		$total  = $this->total();
+		$total = $this->total();
 
 		$should_continue = function ( $current_offset ) use ( $total, $initial_offset, $limit ) {
 			return $current_offset < $total
@@ -132,7 +150,7 @@ class Product_Api {
 		};
 
 		$pool = new Pool(
-			$client,
+			$this->http_client(),
 			$requests(),
 			array(
 				'concurrency' => 5,
@@ -152,7 +170,7 @@ class Product_Api {
 	public function paginate( $params ) {
 		$params = self::drop_invalid_category_ids( $params );
 		try {
-			$response = ( new Client() )->send( $this->create_request( $params ) );
+			$response = $this->http_client()->send( $this->create_request( $params ) );
 		} catch ( RequestException $e ) {
 			throw new \RuntimeException( '商品情報取得に失敗しました.' );
 		}
