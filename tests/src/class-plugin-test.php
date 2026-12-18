@@ -185,6 +185,20 @@ __EOS__;
 	}
 
 	/**
+	 * @test
+	 */
+	public function handle_template_redirect_does_not_return_404_when_api_is_unavailable() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->method( 'paginate' )->willThrowException( new \RuntimeException( '商品情報取得に失敗しました.' ) );
+		list( $plugin, $page ) = $this->create_plugin_with_product_api( $product_api );
+		$this->go_to( '/?page_id=' . $page->ID . '&colorme_page=items&page_no=2' );
+
+		$plugin->handle_template_redirect();
+
+		$this->assertFalse( is_404() );
+	}
+
+	/**
 	 * @param \ColorMeShop\Api\Product_Api $product_api
 	 * @return array
 	 */
