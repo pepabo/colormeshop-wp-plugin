@@ -44,37 +44,26 @@ class Cached_Swagger_Api_Test extends \WP_UnitTestCase {
 
 	/**
 	 * @test
+	 * @dataProvider error_codes
 	 */
-	public function call_throws_not_found_without_calling_api_again_when_api_returned_not_found() {
+	public function call_calls_api_again_when_api_returned_error( $code ) {
 		$api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
-		$api->expects( $this->once() )->method( 'getProduct' )->willThrowException( new ApiException( 'Not Found', 404 ) );
+		$api->expects( $this->exactly( 2 ) )->method( 'getProduct' )->willThrowException( new ApiException( 'error', $code ) );
 		$cached = new Cached_Swagger_Api( $api, new Api_Cache( 'token' ), array( 'getProduct' => 60 ) );
-		try {
-			$cached->getProduct( '123' );
-		} catch ( ApiException $e ) {
-			$this->assertSame( 404, $e->getCode() );
-		}
-
-		$this->expectException( ApiException::class );
-		$this->expectExceptionCode( 404 );
-
-		$cached->getProduct( '123' );
-	}
-
-	/**
-	 * @test
-	 */
-	public function call_calls_api_again_when_api_returned_error_other_than_not_found() {
-		$api = $this->createMock( \ColorMeShop\Swagger\Api\ShopApi::class );
-		$api->expects( $this->exactly( 2 ) )->method( 'getShop' )->willThrowException( new ApiException( 'Too Many Requests', 429 ) );
-		$cached = new Cached_Swagger_Api( $api, new Api_Cache( 'token' ), array( 'getShop' => 60 ) );
 
 		foreach ( array( 1, 2 ) as $i ) {
 			try {
-				$cached->getShop();
+				$cached->getProduct( '123' );
 			} catch ( ApiException $e ) {
-				$this->assertSame( 429, $e->getCode() );
+				$this->assertSame( $code, $e->getCode() );
 			}
 		}
+	}
+
+	public function error_codes() {
+		return array(
+			'見つからない'           => array( 404 ),
+			'回数の上限を超えた'     => array( 429 ),
+		);
 	}
 }

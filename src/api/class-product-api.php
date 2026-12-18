@@ -190,7 +190,8 @@ class Product_Api {
 				throw new \RuntimeException( '商品情報取得に失敗しました.' );
 			}
 			$contents = self::decode_contents( $response->getBody()->getContents() );
-			if ( $this->cache ) {
+			// 存在しないカテゴリーや最後より先のページの結果まで保存すると, URL を変えるたびに行が増える
+			if ( $this->cache && ! empty( $contents['products'] ) ) {
 				$this->cache->set( $key, $contents, self::LIST_TTL );
 			}
 		}

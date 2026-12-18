@@ -124,22 +124,32 @@ class Product_Api_Test extends \WP_UnitTestCase {
 
 	/**
 	 * @test
+	 * @dataProvider paginate_responses_and_api_calls
 	 */
-	public function paginate_uses_saved_response_for_same_params() {
+	public function paginate_saves_response_only_when_products_exist( $body, $api_calls ) {
 		$http_client = $this->createMock( \GuzzleHttp\ClientInterface::class );
-		$http_client->expects( $this->once() )
+		$http_client->expects( $this->exactly( $api_calls ) )
 			->method( 'send' )
-			->willReturn( new \GuzzleHttp\Psr7\Response( 200, array(), '{"products":[],"meta":{"total":0,"limit":10,"offset":0}}' ) );
+			->willReturnCallback(
+				function () use ( $body ) {
+					return new \GuzzleHttp\Psr7\Response( 200, array(), $body );
+				}
+			);
 		$swagger_api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
 		$swagger_api->method( 'getConfig' )->willReturn( new \ColorMeShop\Swagger\Configuration() );
 		$factory = $this->createMock( \ColorMeShop\Paginator_Factory::class );
-		$factory->expects( $this->exactly( 2 ) )
-			->method( 'make' )
-			->with( array( 'limit' => 10 ), array( 'products' => array(), 'meta' => array( 'total' => 0, 'limit' => 10, 'offset' => 0 ) ) );
+		$factory->expects( $this->exactly( 2 ) )->method( 'make' )->with( array( 'limit' => 10 ), json_decode( $body, true ) );
 		$product_api = new Product_Api( $factory, $swagger_api, $http_client, new Api_Cache( 'token' ) );
 
 		$product_api->paginate( array( 'limit' => 10 ) );
 		$product_api->paginate( array( 'limit' => 10 ) );
+	}
+
+	public function paginate_responses_and_api_calls() {
+		return array(
+			'商品がある'     => array( '{"products":[{"id":1}],"meta":{"total":1,"limit":10,"offset":0}}', 1 ),
+			'商品が 0 件'    => array( '{"products":[],"meta":{"total":0,"limit":10,"offset":0}}', 2 ),
+		);
 	}
 
 	public function non_numeric_ids() {

@@ -8,11 +8,6 @@ use ColorMeShop\Swagger\ApiException;
  */
 class Cached_Swagger_Api {
 	/**
-	 * 存在しない ID で何度もアクセスされても API を呼ばないよう, 見つからなかったことも短く覚えておく
-	 */
-	const NOT_FOUND_TTL = MINUTE_IN_SECONDS;
-
-	/**
 	 * @var object
 	 */
 	private $api;
@@ -54,18 +49,9 @@ class Cached_Swagger_Api {
 		if ( is_array( $cached ) && array_key_exists( 'response', $cached ) ) {
 			return $cached['response'];
 		}
-		if ( is_array( $cached ) && isset( $cached['not_found'] ) ) {
-			throw new ApiException( $cached['not_found'], 404 );
-		}
 
-		try {
-			$response = call_user_func_array( array( $this->api, $method ), $args );
-		} catch ( ApiException $e ) {
-			if ( 404 === $e->getCode() ) {
-				$this->cache->set( $key, array( 'not_found' => $e->getMessage() ), self::NOT_FOUND_TTL );
-			}
-			throw $e;
-		}
+		// キーは URL の値から作れるので, 見つからなかった結果まで保存すると, 存在しない ID を送られるたびに行が増える
+		$response = call_user_func_array( array( $this->api, $method ), $args );
 		$this->cache->set( $key, array( 'response' => $response ), $this->ttls[ $method ] );
 
 		return $response;
