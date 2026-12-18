@@ -34,7 +34,7 @@ class Button implements Shortcode_Interface {
 				$filtered_atts['product_id'],
 				$filtered_atts['style']
 			);
-		} catch ( \RuntimeException $e ) {
+		} catch ( \Exception $e ) {
 			if ( $container['WP_DEBUG_LOG'] ) {
 				error_log( $e );
 			}
