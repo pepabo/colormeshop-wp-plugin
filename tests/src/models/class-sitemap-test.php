@@ -180,4 +180,179 @@ __EOS__;
 		preg_match_all( '#<loc>http://example\.org/shop/\?colorme_item=[0-9]+</loc>#', $sitemap->generate( 0 ), $matches );
 		$this->assertCount( 101, $matches[0] );
 	}
+
+	/**
+	 * @test
+	 */
+	public function generate_index_does_not_call_api_again_when_called_twice() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->once() )->method( 'total' )->willReturn( 1500 );
+		$sitemap = $this->create_sitemap( $product_api );
+
+		$first  = $sitemap->generate_index();
+		$second = $sitemap->generate_index();
+
+		$this->assertSame( $first, $second );
+	}
+
+	/**
+	 * @test
+	 */
+	public function generate_index_calls_api_again_when_previous_call_failed() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->exactly( 2 ) )->method( 'total' )->will(
+			$this->onConsecutiveCalls(
+				$this->throwException( new \RuntimeException( 'API error' ) ),
+				1500
+			)
+		);
+		$sitemap = $this->create_sitemap( $product_api );
+		try {
+			$sitemap->generate_index();
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'API error', $e->getMessage() );
+		}
+
+		$actual = $sitemap->generate_index();
+
+		$this->assertContains( 'offset=1000', $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function generate_does_not_call_api_again_when_called_twice_with_same_offset() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->once() )->method( 'fetch_with_callback' );
+		$sitemap = $this->create_sitemap( $product_api );
+
+		$first  = $sitemap->generate( 1000 );
+		$second = $sitemap->generate( 1000 );
+
+		$this->assertSame( $first, $second );
+	}
+
+	/**
+	 * @test
+	 */
+	public function generate_calls_api_for_each_offset_when_offsets_differ() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->exactly( 2 ) )->method( 'fetch_with_callback' )->withConsecutive(
+			array( $this->anything(), 0, Sitemap::NUMBER_OF_ITEM_URLS_PER_PAGE ),
+			array( $this->anything(), 1000, Sitemap::NUMBER_OF_ITEM_URLS_PER_PAGE )
+		);
+		$sitemap = $this->create_sitemap( $product_api );
+
+		$sitemap->generate( 0 );
+		$sitemap->generate( 1000 );
+	}
+
+	/**
+	 * @test
+	 * @dataProvider offsets_in_index
+	 */
+	public function is_valid_offset_returns_true_when_offset_is_listed_in_index( $offset ) {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->method( 'total' )->willReturn( 2000 );
+		$sitemap = $this->create_sitemap( $product_api );
+
+		$actual = $sitemap->is_valid_offset( $offset );
+
+		$this->assertTrue( $actual );
+	}
+
+	public function offsets_in_index() {
+		return array(
+			'zero'           => array( '0' ),
+			'multiple'       => array( '1000' ),
+			'equal to total' => array( '2000' ),
+			'integer'        => array( 1000 ),
+		);
+	}
+
+	/**
+	 * @test
+	 * @dataProvider offsets_not_in_index
+	 */
+	public function is_valid_offset_returns_false_when_offset_is_not_listed_in_index( $offset ) {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->method( 'total' )->willReturn( 2000 );
+		$sitemap = $this->create_sitemap( $product_api );
+
+		$actual = $sitemap->is_valid_offset( $offset );
+
+		$this->assertFalse( $actual );
+	}
+
+	public function offsets_not_in_index() {
+		return array(
+			'greater than total'  => array( '3000' ),
+			'not multiple'        => array( '50' ),
+			'negative'            => array( '-1000' ),
+			'leading zero'        => array( '01000' ),
+			'exponent'            => array( '1e3' ),
+			'trailing characters' => array( '1000abc' ),
+			'leading space'       => array( ' 1000' ),
+			'trailing newline'    => array( "1000\n" ),
+			'non numeric'         => array( 'abc' ),
+			'empty'               => array( '' ),
+			'array'               => array( array( '1000' ) ),
+		);
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_offset_does_not_call_api_when_offset_is_malformed() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->never() )->method( 'total' );
+		$sitemap = $this->create_sitemap( $product_api );
+
+		$actual = $sitemap->is_valid_offset( 'abc' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_offset_does_not_call_api_when_index_is_already_generated() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->once() )->method( 'total' )->willReturn( 2000 );
+		$sitemap = $this->create_sitemap( $product_api );
+		$sitemap->generate_index();
+
+		$actual = $sitemap->is_valid_offset( '3000' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function is_valid_offset_calls_api_again_when_product_page_is_changed() {
+		$product_api = $this->createMock( \ColorMeShop\Api\Product_Api::class );
+		$product_api->expects( $this->exactly( 2 ) )->method( 'total' )->willReturnOnConsecutiveCalls( 2000, 0 );
+		$this->create_sitemap( $product_api )->is_valid_offset( '1000' );
+
+		$actual = $this->create_sitemap( $product_api, $this->permalink_customized_product_page_id )->is_valid_offset( '1000' );
+
+		$this->assertFalse( $actual );
+	}
+
+	/**
+	 * @param \ColorMeShop\Api\Product_Api $product_api
+	 * @param int|null $product_page_id
+	 * @return Sitemap
+	 */
+	private function create_sitemap( $product_api, $product_page_id = null ) {
+		$container = _get_container();
+		$container['model.setting']->update(
+			array(
+				'product_page_id' => null === $product_page_id ? $this->product_page_id : $product_page_id,
+			)
+		);
+
+		return new Sitemap( $product_api, $container['url_builder'] );
+	}
 }
