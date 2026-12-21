@@ -23,20 +23,28 @@ download() {
     fi
 }
 
+# GitHub の wordpress-develop は, 7.2 のような x.y の版を 7.2.0 のタグで持っている
+git_tag_of() {
+	if [[ $1 =~ ^[0-9]+\.[0-9]+$ ]]; then
+		echo "$1.0"
+	else
+		echo "$1"
+	fi
+}
+
 if [[ $WP_VERSION =~ [0-9]+\.[0-9]+(\.[0-9]+)? ]]; then
-	WP_TESTS_TAG="tags/$WP_VERSION"
+	WP_TESTS_REF=$(git_tag_of "$WP_VERSION")
 elif [[ $WP_VERSION == 'nightly' || $WP_VERSION == 'trunk' ]]; then
-	WP_TESTS_TAG="trunk"
+	WP_TESTS_REF="trunk"
 else
-	# http serves a single offer, whereas https serves multiple. we only want one
-	download http://api.wordpress.org/core/version-check/1.7/ /tmp/wp-latest.json
-	grep '[0-9]+\.[0-9]+(\.[0-9]+)?' /tmp/wp-latest.json
-	LATEST_VERSION=$(grep -o '"version":"[^"]*' /tmp/wp-latest.json | sed 's/"version":"//')
+	download https://api.wordpress.org/core/version-check/1.7/ /tmp/wp-latest.json
+	# https では複数の版が返る. 先頭が最新版
+	LATEST_VERSION=$(grep -o '"version":"[^"]*' /tmp/wp-latest.json | head -1 | sed 's/"version":"//')
 	if [[ -z "$LATEST_VERSION" ]]; then
 		echo "Latest WordPress version could not be found"
 		exit 1
 	fi
-	WP_TESTS_TAG="tags/$LATEST_VERSION"
+	WP_TESTS_REF=$(git_tag_of "$LATEST_VERSION")
 fi
 
 set -ex
@@ -63,8 +71,6 @@ install_wp() {
 		download https://wordpress.org/${ARCHIVE_NAME}.tar.gz  /tmp/wordpress.tar.gz
 		tar --strip-components=1 -zxmf /tmp/wordpress.tar.gz -C $WP_CORE_DIR
 	fi
-
-	download https://raw.github.com/markoheijnen/wp-mysqli/master/db.php $WP_CORE_DIR/wp-content/db.php
 }
 
 install_test_suite() {
@@ -79,14 +85,17 @@ install_test_suite() {
 	if [ -d $WP_TESTS_DIR ]; then
 		exit 0;
 	else
-		# set up testing suite
+		# develop.svn.wordpress.org は 504 を返すことがあるので, GitHub の写しから必要なディレクトリだけを取る
+		local SRC_DIR=$(mktemp -d)
+		git clone --quiet --depth 1 --branch "$WP_TESTS_REF" --filter=blob:none --sparse https://github.com/WordPress/wordpress-develop.git "$SRC_DIR"
+		git -C "$SRC_DIR" sparse-checkout set tests/phpunit/includes tests/phpunit/data
 		mkdir -p $WP_TESTS_DIR
-		svn co --quiet https://develop.svn.wordpress.org/${WP_TESTS_TAG}/tests/phpunit/includes/ $WP_TESTS_DIR/includes
-		svn co --quiet https://develop.svn.wordpress.org/${WP_TESTS_TAG}/tests/phpunit/data/ $WP_TESTS_DIR/data
+		mv "$SRC_DIR"/tests/phpunit/includes "$SRC_DIR"/tests/phpunit/data "$SRC_DIR"/wp-tests-config-sample.php $WP_TESTS_DIR/
+		rm -rf "$SRC_DIR"
 	fi
 
 	if [ ! -f wp-tests-config.php ]; then
-		download https://develop.svn.wordpress.org/${WP_TESTS_TAG}/wp-tests-config-sample.php "$WP_TESTS_DIR"/wp-tests-config.php
+		mv "$WP_TESTS_DIR"/wp-tests-config-sample.php "$WP_TESTS_DIR"/wp-tests-config.php
 		# remove all forward slashes in the end
 		WP_CORE_DIR=$(echo $WP_CORE_DIR | sed "s:/\+$::")
 		sed $ioption "s:dirname( __FILE__ ) . '/src/':'$WP_CORE_DIR/':" "$WP_TESTS_DIR"/wp-tests-config.php

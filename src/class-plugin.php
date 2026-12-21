@@ -3,11 +3,14 @@ namespace ColorMeShop;
 
 use ColorMeShop\Models\Setting;
 use ColorMeShop\Models\Sitemap;
+use ColorMeShop\Api\Api_Cache;
+use ColorMeShop\Api\Cached_Swagger_Api;
 use ColorMeShop\Api\Product_Api;
 use ColorMeShop\Swagger\Api\CategoryApi;
 use ColorMeShop\Swagger\Api\ProductApi;
 use ColorMeShop\Swagger\Api\ShopApi;
 use ColorMeShop\Swagger\Configuration;
+use GuzzleHttp\Client;
 use Pepabo\OAuth2\Client\Provider\ColorMeShop as OAuth2Client;
 use Pimple\Container;
 
@@ -116,6 +119,10 @@ class Plugin {
 
 		try {
 			$title_parts['title'] = $this->container['api.product_api']->fetch( $this->container['target_id'] )['product']['name'] . ' - ' . $title_parts['title'];
+		} catch ( \ColorMeShop\Swagger\ApiException $e ) {
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( 'タイトルのフィルタに失敗しました : ' . $e->getMessage() );
+			}
 		} catch ( \RuntimeException $e ) {
 			if ( $this->container['WP_DEBUG_LOG'] ) {
 				error_log( 'タイトルのフィルタに失敗しました : ' . $e->getMessage() );
@@ -187,6 +194,32 @@ class Plugin {
 			add_filter( 'the_content', array( $this, 'show_items' ) );
 			return;
 		}
+
+		if ( $this->is_product_not_found() ) {
+			$this->show_404();
+		}
+	}
+
+	/**
+	 * 商品ページの URL が, 存在しない商品か公開されていない商品を指しているか
+	 *
+	 * @return bool
+	 */
+	private function is_product_not_found() {
+		$target_id = $this->container['target_id'];
+		if ( null === $target_id || '' === $target_id ) {
+			return false;
+		}
+
+		try {
+			$this->container['api.product_api']->fetch( $target_id );
+		} catch ( \ColorMeShop\Swagger\ApiException $e ) {
+			return 404 === $e->getCode();
+		} catch ( \RuntimeException $e ) {
+			return false;
+		}
+
+		return false;
 	}
 
 	/**
@@ -255,7 +288,16 @@ class Plugin {
 			return '';
 		}
 
-		include __DIR__ . '/../templates/categories.php';
+		try {
+			include __DIR__ . '/../templates/categories.php';
+		} catch ( \Exception $e ) {
+			ob_end_clean();
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品カテゴリー 一覧の表示に失敗しました : ' . $e->getMessage() );
+			}
+			return '';
+		}
+
 		return ob_get_clean();
 	}
 
@@ -273,7 +315,16 @@ class Plugin {
 			return '';
 		}
 
-		include __DIR__ . '/../templates/items.php';
+		try {
+			include __DIR__ . '/../templates/items.php';
+		} catch ( \Exception $e ) {
+			ob_end_clean();
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品一覧の表示に失敗しました : ' . $e->getMessage() );
+			}
+			return '';
+		}
+
 		return ob_get_clean();
 	}
 
@@ -399,10 +450,30 @@ class Plugin {
 			);
 		};
 
+		// API が応答しないときに、ページの表示を待たせ続けないため
+		$container['http_client'] = function ( $c ) {
+			return new Client(
+				array(
+					'connect_timeout' => 3,
+					'timeout'         => 10,
+				)
+			);
+		};
+
+		$container['api_cache'] = function ( $c ) {
+			return new Api_Cache( $c['model.setting']->token() );
+		};
+
 		$container['api.product_api'] = function ( $c ) {
 			return new Product_Api(
 				$c['paginator_factory'],
-				new ProductApi( null, $c['swagger.configuration'] )
+				new Cached_Swagger_Api(
+					new ProductApi( $c['http_client'], $c['swagger.configuration'] ),
+					$c['api_cache'],
+					array( 'getProduct' => 5 * MINUTE_IN_SECONDS )
+				),
+				$c['http_client'],
+				$c['api_cache']
 			);
 		};
 
@@ -430,11 +501,19 @@ class Plugin {
 		};
 
 		$container['swagger.api.shop'] = function ( $c ) {
-			return new ShopApi( null, $c['swagger.configuration'] );
+			return new Cached_Swagger_Api(
+				new ShopApi( $c['http_client'], $c['swagger.configuration'] ),
+				$c['api_cache'],
+				array( 'getShop' => 10 * MINUTE_IN_SECONDS )
+			);
 		};
 
 		$container['swagger.api.category'] = function ( $c ) {
-			return new CategoryApi( null, $c['swagger.configuration'] );
+			return new Cached_Swagger_Api(
+				new CategoryApi( $c['http_client'], $c['swagger.configuration'] ),
+				$c['api_cache'],
+				array( 'getProductCategories' => 10 * MINUTE_IN_SECONDS )
+			);
 		};
 
 		$this->container = $container;

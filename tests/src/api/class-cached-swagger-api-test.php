@@ -1,0 +1,69 @@
+<?php
+namespace ColorMeShop\Api;
+
+use ColorMeShop\Swagger\ApiException;
+
+class Cached_Swagger_Api_Test extends \WP_UnitTestCase {
+	/**
+	 * @test
+	 */
+	public function call_returns_saved_response_without_calling_api_again() {
+		$api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
+		$api->expects( $this->once() )->method( 'getProduct' )->with( '123' )->willReturn( array( 'product' => array( 'id' => 123 ) ) );
+		$cached = new Cached_Swagger_Api( $api, new Api_Cache( 'token' ), array( 'getProduct' => 60 ) );
+
+		$cached->getProduct( '123' );
+		$actual = $cached->getProduct( '123' );
+
+		$this->assertSame( array( 'product' => array( 'id' => 123 ) ), $actual );
+	}
+
+	/**
+	 * @test
+	 */
+	public function call_saves_response_for_each_argument() {
+		$api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
+		$api->expects( $this->exactly( 2 ) )->method( 'getProduct' )->willReturn( array() );
+		$cached = new Cached_Swagger_Api( $api, new Api_Cache( 'token' ), array( 'getProduct' => 60 ) );
+
+		$cached->getProduct( '123' );
+		$cached->getProduct( '456' );
+	}
+
+	/**
+	 * @test
+	 */
+	public function call_does_not_save_response_of_method_without_ttl() {
+		$api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
+		$api->expects( $this->exactly( 2 ) )->method( 'getConfig' )->willReturn( null );
+		$cached = new Cached_Swagger_Api( $api, new Api_Cache( 'token' ), array( 'getProduct' => 60 ) );
+
+		$cached->getConfig();
+		$cached->getConfig();
+	}
+
+	/**
+	 * @test
+	 * @dataProvider error_codes
+	 */
+	public function call_calls_api_again_when_api_returned_error( $code ) {
+		$api = $this->createMock( \ColorMeShop\Swagger\Api\ProductApi::class );
+		$api->expects( $this->exactly( 2 ) )->method( 'getProduct' )->willThrowException( new ApiException( 'error', $code ) );
+		$cached = new Cached_Swagger_Api( $api, new Api_Cache( 'token' ), array( 'getProduct' => 60 ) );
+
+		foreach ( array( 1, 2 ) as $i ) {
+			try {
+				$cached->getProduct( '123' );
+			} catch ( ApiException $e ) {
+				$this->assertSame( $code, $e->getCode() );
+			}
+		}
+	}
+
+	public function error_codes() {
+		return array(
+			'見つからない'           => array( 404 ),
+			'回数の上限を超えた'     => array( 429 ),
+		);
+	}
+}
