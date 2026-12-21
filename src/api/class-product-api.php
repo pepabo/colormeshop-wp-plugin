@@ -44,14 +44,26 @@ class Product_Api {
 	private $http_client;
 
 	/**
+	 * @var int 商品一覧の結果を使い回す秒数
+	 */
+	const LIST_TTL = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * @var Api_Cache|null
+	 */
+	private $cache;
+
+	/**
 	 * @param Paginator_Factory $paginator_factory
 	 * @param \ColorMeShop\Swagger\Api\ProductApi $swagger_api
 	 * @param ClientInterface|null $http_client
+	 * @param Api_Cache|null $cache
 	 */
-	public function __construct( $paginator_factory, $swagger_api, ClientInterface $http_client = null ) {
+	public function __construct( $paginator_factory, $swagger_api, ClientInterface $http_client = null, Api_Cache $cache = null ) {
 		$this->paginator_factory = $paginator_factory;
 		$this->swagger_api       = $swagger_api;
 		$this->http_client       = $http_client;
+		$this->cache             = $cache;
 	}
 
 	/**
@@ -168,17 +180,23 @@ class Product_Api {
 	 * @return Paginator
 	 */
 	public function paginate( $params ) {
-		$params = self::drop_invalid_category_ids( $params );
-		try {
-			$response = $this->http_client()->send( $this->create_request( $params ) );
-		} catch ( RequestException $e ) {
-			throw new \RuntimeException( '商品情報取得に失敗しました.' );
+		$params   = self::drop_invalid_category_ids( $params );
+		$key      = 'paginate' . wp_json_encode( $params );
+		$contents = $this->cache ? $this->cache->get( $key ) : false;
+		if ( false === $contents ) {
+			try {
+				$response = $this->http_client()->send( $this->create_request( $params ) );
+			} catch ( RequestException $e ) {
+				throw new \RuntimeException( '商品情報取得に失敗しました.' );
+			}
+			$contents = self::decode_contents( $response->getBody()->getContents() );
+			// 存在しないカテゴリーや最後より先のページの結果まで保存すると, URL を変えるたびに行が増える
+			if ( $this->cache && ! empty( $contents['products'] ) ) {
+				$this->cache->set( $key, $contents, self::LIST_TTL );
+			}
 		}
 
-		return $this->paginator_factory->make(
-			$params,
-			self::decode_contents( $response->getBody()->getContents() )
-		);
+		return $this->paginator_factory->make( $params, $contents );
 	}
 
 	/**

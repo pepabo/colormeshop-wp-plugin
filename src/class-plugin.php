@@ -3,6 +3,8 @@ namespace ColorMeShop;
 
 use ColorMeShop\Models\Setting;
 use ColorMeShop\Models\Sitemap;
+use ColorMeShop\Api\Api_Cache;
+use ColorMeShop\Api\Cached_Swagger_Api;
 use ColorMeShop\Api\Product_Api;
 use ColorMeShop\Swagger\Api\CategoryApi;
 use ColorMeShop\Swagger\Api\ProductApi;
@@ -397,11 +399,20 @@ class Plugin {
 			);
 		};
 
+		$container['api_cache'] = function ( $c ) {
+			return new Api_Cache( $c['model.setting']->token() );
+		};
+
 		$container['api.product_api'] = function ( $c ) {
 			return new Product_Api(
 				$c['paginator_factory'],
-				new ProductApi( $c['http_client'], $c['swagger.configuration'] ),
-				$c['http_client']
+				new Cached_Swagger_Api(
+					new ProductApi( $c['http_client'], $c['swagger.configuration'] ),
+					$c['api_cache'],
+					array( 'getProduct' => 5 * MINUTE_IN_SECONDS )
+				),
+				$c['http_client'],
+				$c['api_cache']
 			);
 		};
 
@@ -429,11 +440,19 @@ class Plugin {
 		};
 
 		$container['swagger.api.shop'] = function ( $c ) {
-			return new ShopApi( $c['http_client'], $c['swagger.configuration'] );
+			return new Cached_Swagger_Api(
+				new ShopApi( $c['http_client'], $c['swagger.configuration'] ),
+				$c['api_cache'],
+				array( 'getShop' => 10 * MINUTE_IN_SECONDS )
+			);
 		};
 
 		$container['swagger.api.category'] = function ( $c ) {
-			return new CategoryApi( $c['http_client'], $c['swagger.configuration'] );
+			return new Cached_Swagger_Api(
+				new CategoryApi( $c['http_client'], $c['swagger.configuration'] ),
+				$c['api_cache'],
+				array( 'getProductCategories' => 10 * MINUTE_IN_SECONDS )
+			);
 		};
 
 		$this->container = $container;
