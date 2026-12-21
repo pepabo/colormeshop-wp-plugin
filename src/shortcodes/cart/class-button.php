@@ -1,6 +1,7 @@
 <?php
 namespace ColorMeShop\Shortcodes\Cart;
 
+use ColorMeShop\Api\Product_Api;
 use ColorMeShop\Shortcode_Interface;
 
 class Button implements Shortcode_Interface {
@@ -31,6 +32,10 @@ class Button implements Shortcode_Interface {
 			if ( $container['WP_DEBUG_LOG'] ) {
 				error_log( 'カートボタンのショートコードに使えない style が指定されています. style: ' . wp_json_encode( $filtered_atts['style'] ) );
 			}
+			return '';
+		}
+
+		if ( ! Product_Api::is_id( $filtered_atts['product_id'] ) ) {
 			return '';
 		}
 
