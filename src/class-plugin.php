@@ -21,6 +21,11 @@ use Pimple\Container;
  */
 class Plugin {
 	/**
+	 * @var int 商品一覧の 1 ページあたりの件数
+	 */
+	const ITEMS_PER_PAGE = 10;
+
+	/**
 	 * DI コンテナ
 	 *
 	 * @var \Pimple\Container
@@ -176,6 +181,10 @@ class Plugin {
 		}
 
 		if ( get_query_var( 'colorme_page' ) === 'items' ) {
+			if ( ! $this->is_valid_items_request() ) {
+				$this->show_404();
+				return;
+			}
 			// テーマディレクトリに colorme-items.php があれば優先する
 			$template = get_template_directory() . '/colorme-items.php';
 			if ( file_exists( $template ) ) {
@@ -211,6 +220,58 @@ class Plugin {
 		}
 
 		return false;
+	}
+
+	/**
+	 * URL から受け取った値で, 商品一覧の検索条件を作る
+	 *
+	 * @return array|null ページ番号かカテゴリー ID が正しくなければ null
+	 */
+	public function items_params() {
+		$page_no = Paginator::parse_page_no( get_query_var( 'page_no' ) );
+		if ( null === $page_no ) {
+			return null;
+		}
+		$params = array(
+			'limit'  => self::ITEMS_PER_PAGE,
+			'offset' => self::ITEMS_PER_PAGE * ( $page_no - 1 ),
+		);
+		foreach ( array( 'category_id_big', 'category_id_small' ) as $key ) {
+			$value = get_query_var( $key );
+			if ( null === $value || '' === $value ) {
+				continue;
+			}
+			if ( ! Product_Api::is_id( $value ) ) {
+				return null;
+			}
+			$params[ $key ] = $value;
+		}
+
+		return $params;
+	}
+
+	/**
+	 * 商品一覧の URL の値が正しく, 最後のページより先を指していないか
+	 *
+	 * @return bool
+	 */
+	private function is_valid_items_request() {
+		$params = $this->items_params();
+		if ( null === $params ) {
+			return false;
+		}
+		if ( 0 === $params['offset'] ) {
+			return true;
+		}
+
+		try {
+			return $params['offset'] < $this->container['api.product_api']->paginate( $params )->total();
+		} catch ( \RuntimeException $e ) {
+			if ( $this->container['WP_DEBUG_LOG'] ) {
+				error_log( '商品一覧のページ番号の確認に失敗しました : ' . $e->getMessage() );
+			}
+			return true;
+		}
 	}
 
 	/**
