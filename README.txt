@@ -68,3 +68,7 @@ If you have any questions, please let me know via https://github.com/pepabo/colo
 * count関数のWarningが出ているのを修正
 = 2.0.0 =
 * サポートバージョンをWordPress 5.2.0、PHP 7.3.0以上に変更
+= 3.1.0 =
+* 不正な URL や非掲載の商品のページを 404 にする
+* API の結果を数分間使い回す。商品の変更がサイトに出るまで最大 5 分かかる
+* テーマに colorme-items.php をコピーしている場合は、原価と会員向け価格を表示している行を削除してください
