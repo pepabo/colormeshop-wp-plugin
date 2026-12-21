@@ -2,7 +2,7 @@
 Contributors: colormeshop
 Tags: ecommerce, ec, colormeshop
 Requires at least: 5.2
-Tested up to: 6.4.2
+Tested up to: 7.2
 Requires PHP: 7.3.0
 Stable tag: trunk
 License: GPLv2
@@ -68,3 +68,7 @@ If you have any questions, please let me know via https://github.com/pepabo/colo
 * count関数のWarningが出ているのを修正
 = 2.0.0 =
 * サポートバージョンをWordPress 5.2.0、PHP 7.3.0以上に変更
+= 3.1.0 =
+* セキュリティと安定性を改善しました。早めの更新をおすすめします
+* 商品・カテゴリー・ショップ情報の変更がサイトに反映されるまで、最大 10 分ほどかかるようになりました（商品のサイトマップは最大 1 時間）
+* テーマに colorme-items.php をコピーしている場合は、原価と会員向け価格を表示している行を削除してください
